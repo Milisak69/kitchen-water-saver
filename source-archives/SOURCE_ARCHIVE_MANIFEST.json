@@ -1,0 +1,80 @@
+{
+  "format": "raw-binary-chunks-v1",
+  "chunk_size": 524288,
+  "files": {
+    "easyeda": {
+      "original_name": "ProPrj_Kitchen Faucet Controller RevA_2026-12-10.epro2",
+      "size": 4485049,
+      "sha256": "fbb31c733b95bc381deb3a77ad0486525942a7b401a5808d36d9f42648e22830",
+      "parts": [
+        {
+          "name": "part_000.bin",
+          "size": 524288,
+          "sha256": "03057208e69959ddaef6b47f3e802ee056385dfef96c4d99f341fc8aed48c90f"
+        },
+        {
+          "name": "part_001.bin",
+          "size": 524288,
+          "sha256": "5fb622d8026382ba644c2ae559acb166b10308fb4c75923246d5a811bcdd39b8"
+        },
+        {
+          "name": "part_002.bin",
+          "size": 524288,
+          "sha256": "8bc97b3e1693ea51218745043063d879c8abb135d5fc5c68945b39945def6a09"
+        },
+        {
+          "name": "part_003.bin",
+          "size": 524288,
+          "sha256": "28304044622bdd34c70dfd2a97d72dac6e2736a256c5bdb2d3b7179f9c1a19b0"
+        },
+        {
+          "name": "part_004.bin",
+          "size": 524288,
+          "sha256": "8e457d0571e8f4e52e3716d9aff48a5ef4d2042bf7cf13fac4eaf0d05497ff66"
+        },
+        {
+          "name": "part_005.bin",
+          "size": 524288,
+          "sha256": "25406dfa837281e2c462f099c9ac12198663e913cc69325e29fa062dcd2a0bdf"
+        },
+        {
+          "name": "part_006.bin",
+          "size": 524288,
+          "sha256": "447f36773ed32d334d93ff911cdd37e51e5b8ea47d457cd4f2a2780756bd3c93"
+        },
+        {
+          "name": "part_007.bin",
+          "size": 524288,
+          "sha256": "205a39589b3ff4a255c5933208afaeec606dac96c4a4503e7c55cfbe2447176a"
+        },
+        {
+          "name": "part_008.bin",
+          "size": 290745,
+          "sha256": "d0d68a4af0ccc0fa5116c08088a215a2f807c42421a3b08757b85164436410e3"
+        }
+      ]
+    },
+    "altium": {
+      "original_name": "Altium_Kitchen Faucet Controller RevA_2026-12-10.zip",
+      "size": 1180267,
+      "sha256": "21d176bb02d35933175ef062c3f93bde7a415e1aae4965302285833b1d18ae78",
+      "parts": [
+        {
+          "name": "part_000.bin",
+          "size": 524288,
+          "sha256": "9eac0a6df473eb4e5baeac43dc30655559cc0e928bbad396e4d81614b4e65c59"
+        },
+        {
+          "name": "part_001.bin",
+          "size": 524288,
+          "sha256": "2f538e3f6b7c2b8c04ccdd5cca1580d6c073a9191d8c93ffce15d3478e022ac3"
+        },
+        {
+          "name": "part_002.bin",
+          "size": 131691,
+          "sha256": "7c2e33d12588566b8b10db7c912ec40923729fe3abc8e7f1bd7b9524c726a9cb"
+        }
+      ]
+    }
+  }
+}
