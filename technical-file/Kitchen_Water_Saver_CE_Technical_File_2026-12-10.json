@@ -1,754 +1,4 @@
-{
-  "schema_version": "1.0",
-  "document_control": {
-    "title": "Kitchen Water Saver – technická dokumentace pro přípravu CE samocertifikace",
-    "document_id": "KWS-TF-2026-12-10",
-    "revision": "A-pre-compliance",
-    "date": "2026-12-10",
-    "language": "cs",
-    "status": "PRE-COMPLIANCE DRAFT – není důkazem shody a neopravňuje samo o sobě k označení CE",
-    "project_owner": "Milan Pekárek",
-    "manufacturer_legal_entity": "TBD – doplnit právní subjekt a úplnou adresu před podpisem EU prohlášení o shodě"
-  },
-  "product_identification": {
-    "working_name": "Kitchen Water Saver",
-    "product_type": "Elektronický bezdotykový ovladač přívodu vody ke kuchyňské baterii",
-    "hardware_revision": "Controller Rev.A / Sensor Rev.A, výrobní data 2026-12-10",
-    "intended_environment": "Vnitřní domácí/kuchyňské prostředí; instalace mimo přímé zaplavení. Přesná instalační zóna a případné IP krytí musí být definovány před uvedením na trh.",
-    "supply": "24 V DC z externího SELV/PELV napájecího zdroje; projektově uvažováno cca 1 A. Konkrétní model PSU musí být zmrazen pro finální EMC/safety konfiguraci.",
-    "loads": "2× 24 V DC normally-closed solenoid valve Sanela VE-RPE4115NC (hot/cold)",
-    "sensor": "TOF400C / VL53L1X Time-of-Flight module, I2C address 0x29",
-    "interconnect": "Proprietární USB-C kabel mezi Controller PCB a Sensor PCB; USB D+/D− vodiče jsou použity pro I2C SDA/SCL. Port není standardní USB datové rozhraní.",
-    "wireless": "None",
-    "radio_equipment": "No"
-  },
-  "intended_use": {
-    "description": "Automaticky otevřít dva normally-closed 24 V ventily při potvrzené přítomnosti ruky/objektu v definované zóně před ToF senzorem a po ztrátě objektu je s definovaným doběhem zavřít. Při výpadku napájení musí ventily přejít do zavřeného stavu.",
-    "foreseeable_misuse": [
-      "Připojení proprietárního sensor USB-C portu k PC, telefonu nebo běžnému USB příslušenství.",
-      "Použití nevyhovujícího síťového adaptéru bez SELV/PELV ochrany.",
-      "Montáž elektroniky do místa s přímým zaplavením bez ověřeného krytí.",
-      "Použití pro řízení teploty vody – výrobek teplotu neměří ani neomezuje.",
-      "Použití mimo specifikovaný tlak/průtok ventilů a armatur."
-    ]
-  },
-  "system_architecture": {
-    "controller_blocks": [
-      "24 V DC vstup J1, ochrana/polyfuse F1, TVS D4 a sériová ochranná dioda D1",
-      "Buck AP63205WU-7: 24 V -> +5V_SYS",
-      "ATmega4808-AU MCU, 5 V, UPDI servisní konektor H2",
-      "Dva low-side MOSFET drivery STN4NF06L pro hot/cold NC ventily s flyback diodami SS16",
-      "Stavové LED řízené z PD0/PD1 přes 1 kΩ do LED a GND",
-      "BSS138 obousměrný I2C level-shift 5 V <-> 3.3 V, 100 Ω sériové rezistory na kabel",
-      "TUSB320LAIRWBR pro USB-C attach/CC detekci; VBUS_DET přes R19 900 kΩ",
-      "AP21410FM-7 high-side 5 V sensor power switch, active-low enable",
-      "XC6206P332MR vytváří +3V3_I2C ze switched USB_VBUS; zajišťuje plný power-cycle vzdálené I2C strany",
-      "USBLC6-2SC6 ESD ochrana I2C kabelových linek"
-    ],
-    "sensor_blocks": [
-      "USB-C sensor input s 5.1 kΩ Rd na CC1/CC2",
-      "USBLC6-2SC6 ESD ochrana SDA/SCL",
-      "XC6206P332MR: SENSOR_VBUS -> +3V3_SENSOR",
-      "TOF400C/VL53L1X header H1: 1=3V3, 2=GND, 3=SDA, 4=SCL, 5/6 rezervováno/nepřipojeno",
-      "PCA9536DGKR I2C GPIO expander na 3.3 V",
-      "2× tlačítko EVQ-P4HB3B s 10 kΩ pull-up",
-      "2× stavová LED řízená low-side z PCA9536"
-    ],
-    "controller_pcb_bounding_box_mm": {
-      "width_approx": 72.77,
-      "height_approx": 52.95,
-      "note": "Bounding box z finálního board-outline Gerberu; deska má tvarované výřezy/zaoblení, nejde o prostý obdélník."
-    },
-    "sensor_pcb_bounding_box_mm": {
-      "width_approx": 36.03,
-      "height_approx": 23.24,
-      "note": "Bounding box z finálního board-outline Gerberu; obsahuje tvarové výřezy."
-    }
-  },
-  "critical_connections": {
-    "controller_mcu": {
-      "PA2": "SDA_MCU",
-      "PA3": "SCL_MCU",
-      "PC0": "VALVE_HOT_DRV",
-      "PC1": "VALVE_COLD_DRV",
-      "PC2": "PIN_DOBEH_1500_N / U7 pins 1-2: LOW = run-on 1500 ms, open = 500 ms",
-      "PC3": "PIN_DOSAH_25_N / U7 pins 2-3: LOW = fixed 25 cm reach, open = automatic calibration",
-      "PD0": "LED_GREEN",
-      "PD1": "LED_RED",
-      "PD2": "USB_ATTACH_N",
-      "PD3": "SENSOR_PWR_EN_N",
-      "UPDI": "PF7/UPDI pin according to schematic U1.27"
-    },
-    "usb_c_sensor_link": {
-      "VBUS": "USB_VBUS / SENSOR_VBUS, switched by AP21410",
-      "A6+B6": "SDA path (USB_DP_EXT -> ESD -> SDA_CABLE)",
-      "A7+B7": "SCL path (USB_DN_EXT -> ESD -> SCL_CABLE)",
-      "CC1_CC2": "Controller TUSB320; sensor 5.1 kΩ Rd to GND",
-      "warning": "Proprietary port; not USB data."
-    },
-    "sensor_header_H1": {
-      "1": "+3V3_SENSOR",
-      "2": "GND",
-      "3": "SDA_CABLE",
-      "4": "SCL_CABLE",
-      "5": "NC/reserved",
-      "6": "NC/reserved"
-    }
-  },
-  "hardware_verification": {
-    "review_date": "2026-12-10",
-    "controller": {
-      "netlist_vs_gerber": "PASS – 37 named connected nets matched pin-for-pin in FlyingProbeTesting.json; no missing or unintended net group found.",
-      "bom_vs_pnp": "PASS – 58 individual references in BOM/PnP cross-check, no missing/duplicate placement reference.",
-      "specific_fixes_verified": [
-        "LED1/LED2 controller topology corrected: MCU -> 1 kΩ -> LED anode; LED cathode -> GND (active HIGH).",
-        "U3 VIN moved to USB_VBUS.",
-        "C7 1 µF moved to USB_VBUS and physically close to U3.",
-        "C8 1 µF remains on +3V3_I2C output and physically close to U3.",
-        "R19 900 kΩ added USB_VBUS -> TUSB320 VBUS_DET.",
-        "+3V3_I2C now falls with switched USB_VBUS, preventing intended sensor power-cycle from being defeated by live cable-side pull-ups."
-      ]
-    },
-    "sensor": {
-      "netlist_vs_gerber": "PASS – 15 named connected nets matched pin-for-pin in FlyingProbeTesting.json; no unintended inter-net short found.",
-      "bom_vs_pnp": "PASS – 18 individual references in BOM/PnP cross-check.",
-      "specific_checks": [
-        "USB-C reversible D+/D− pairing used consistently for SDA/SCL.",
-        "CC1 and CC2 each have 5.1 kΩ Rd to GND.",
-        "TOF header H1 pin mapping verified.",
-        "PCA9536, buttons and LED low-side topology verified.",
-        "LED part changes reflected in final BOM/netlist."
-      ]
-    },
-    "limitations": [
-      "Internal review is a design-file consistency check, not an accredited EMC, safety, environmental, or production test.",
-      "Available Controller STEP file predates the final C7/C8 reposition and is archived as pre-final reference only."
-    ]
-  },
-  "firmware": {
-    "last_physically_confirmed_working_source": {
-      "version": "v1.0",
-      "date": "2026-11-10",
-      "note": "Historická fyzicky ověřená základna; aktuální projektový firmware je v1.9. Viz current_release_firmware.",
-      "source_file": "Kitchen_Water_Saver_RevA_v1_0.ino",
-      "sha256": "1e6e66230d8ff0e10852500480dbcae7bf758ab7f2729c04fdf466742b40be23"
-    },
-    "ce_release_requirement": "Před finálním EU prohlášením o shodě použít jeden zmrazený build v1.9 (nebo jeho formálně vydaného nástupce), archivovat zdroj, build parametry a binární image a provést kompletní regresní/fault-injection test na finálním Controller/Sensor PCB, finálních krabičkách, kabelu, PSU a ventilech.",
-    "historical_physically_verified_baseline_v1_0": {
-      "version": "v1.0",
-      "date": "2026-11-10",
-      "role": "Historická fyzicky ověřená základna před pozdějšími změnami U7/kalibrace.",
-      "physical_confirmation": "Uživatel následně s připojenými ventily a senzorem potvrdil, že funkce pracovala s výjimkou LED; problém LED byl následně identifikován jako hardwarové zapojení. V dostupných záznamech nemá žádná pozdější zdrojová verze stejně jednoznačné potvrzení fyzického testu.",
-      "source_file": "Kitchen_Water_Saver_RevA_v1_0.ino",
-      "sha256": "1e6e66230d8ff0e10852500480dbcae7bf758ab7f2729c04fdf466742b40be23",
-      "source_code": "/*\n  KITCHEN WATER SAVER - Controller Rev.A\n  Firmware v1.0 / 2026-11-10\n\n  Hardware:\n    - ATmega4808-AU, pouzdro TQFP32 (MegaCoreX: 32 pin standard)\n    - TOF400C / VL53L1X, I2C, adresa 0x29\n    - 2x ventil Sanela VE-RPE4115NC, 24 V DC, NC\n    - ovladace MOSFET Q1/Q2, zelena LED, cervena LED\n    - volitelny externi prepinac ON/AUTO/OFF (2 vstupy active LOW)\n\n  Arduino IDE:\n    1) Spravce desek: MegaCoreX (MCUdude)\n       https://mcudude.github.io/MegaCoreX/package_MCUdude_MegaCoreX_index.json\n    2) Vybrat ATmega4808, pinout \"32 pin standard\", nahrat pres UPDI.\n    3) Spravce knihoven: VL53L1X by Pololu.\n\n  DULEZITE: konektor USB-C mezi kontrolerem a senzorem neni standardni\n  USB datovy port. Nepripojujte do nej PC ani bezne USB periferie.\n\n  Toto je prvni prototypova verze. Pred napojenim na vodu otestujte vystupy,\n  polarity a cele chovani s odpojenymi ventily / bez tlaku vody.\n*/\n\n#include <Arduino.h>\n#include <Wire.h>\n#include <VL53L1X.h>\n#include <avr/wdt.h>\n\n#if !defined(MEGACOREX) || !defined(MEGACOREX_DEFAULT_32PIN_PINOUT)\n  #error \"Vyberte MegaCoreX / ATmega4808 / 32 pin standard.\"\n#endif\n\n// ============================================================================\n// UZIVATELSKE NASTAVENI - ZDE MUZETE VZDALENOSTI KDYKOLI ZMENIT\n// ============================================================================\nconstexpr uint16_t DETEKCE_OD_MM      = 70;      // 7 cm; napr. 100 = 10 cm\nconstexpr uint16_t DETEKCE_DO_MM      = 300;     // 30 cm; napr. 250 = 25 cm\n\nconstexpr uint16_t POTVRZENI_MS       = 80;      // potvrzeni pritomnosti\nconstexpr uint16_t DOBEH_VODY_MS      = 700;     // dobeh po ztrate objektu\nconstexpr uint32_t MAX_PRUTOK_MS      = 120000UL; // 120 s, pouze v AUTO\n\n// Senzor meri v intervalu 50 ms. Rozsah \"Short\" pro 7-30 cm vyhovuje.\nconstexpr uint16_t PERIODA_MERENI_MS = 50;\nconstexpr uint32_t TIMING_BUDGET_US   = 30000UL;\nconstexpr uint8_t  ROI_SIRKA          = 16;      // 16 = plne zorne pole\nconstexpr uint8_t  ROI_VYSKA          = 16;      // lze zmensit napr. na 8\n\nconstexpr uint16_t CEKANI_NA_NAPAJENI_MS = 150;\nconstexpr uint16_t MAX_BEZ_DAT_MS        = 500;\nconstexpr uint16_t NOVY_POKUS_MS        = 2000;\nconstexpr uint16_t ODRUSENI_PREPINACE_MS = 30;\n\nstatic_assert(DETEKCE_OD_MM < DETEKCE_DO_MM, \"Neplatny interval detekce.\");\nstatic_assert(ROI_SIRKA >= 4 && ROI_SIRKA <= 16, \"ROI sirka musi byt 4 az 16.\");\nstatic_assert(ROI_VYSKA >= 4 && ROI_VYSKA <= 16, \"ROI vyska musi byt 4 az 16.\");\n\n// ============================================================================\n// ZAPOJENI PODLE CONTROLLER REVA, 2026-11-09\n// ============================================================================\nconstexpr uint8_t PIN_VENTIL_TEPLA     = PIN_PC0; // HIGH = NC ventil otevre\nconstexpr uint8_t PIN_VENTIL_STUDENA   = PIN_PC1; // HIGH = NC ventil otevre\nconstexpr uint8_t PIN_REZIM_ON_N       = PIN_PC2; // LOW = ON\nconstexpr uint8_t PIN_REZIM_OFF_N      = PIN_PC3; // LOW = OFF\nconstexpr uint8_t PIN_LED_ZELENA      = PIN_PD0;\nconstexpr uint8_t PIN_LED_CERVENA     = PIN_PD1;\nconstexpr uint8_t PIN_USB_ATTACH_N    = PIN_PD2; // LOW = senzor USB-C pripojen\nconstexpr uint8_t PIN_SENSOR_PWR_EN_N = PIN_PD3; // LOW = 5V senzor zapnut\n\n// I2C: SDA=PA2, SCL=PA3, hardwarove piny Wire v MegaCoreX.\n\nenum class Rezim : uint8_t { AUTO, ON, OFF };\nenum class SenzorStav : uint8_t { ODPOJEN, CEKANI_NA_START, BEZI, CEKANI_NA_RETRY };\n\nVL53L1X senzor;\n\nRezim rezim = Rezim::AUTO;\nRezim kandidatRezimu = Rezim::AUTO;\nuint32_t rezimOdMs = 0;\n\nbool usbPripojen = false;\nbool usbKandidat = false;\nuint32_t usbZmenaMs = 0;\n\nSenzorStav stavSenzoru = SenzorStav::ODPOJEN;\nuint32_t stavSenzoruOdMs = 0;\nuint32_t posledniDataMs = 0;\nbool senzorPripraven = false;\n\nbool objektKandidat = false;\nuint32_t objektOdMs = 0;\nbool potvrzenyObjekt = false;\nuint32_t naposledyObjektMs = 0;\n\nbool prazdnaZona = false;\nuint32_t prazdnaZonaOdMs = 0;\nbool blokaceLimitem = false;\n\nbool ventilyOtevrene = false;\nuint32_t otevrenoOdMs = 0;\n\nvoid nastavVentily(bool otevrit)\n{\n  // Dva NC ventily: bez proudu ZAVRENO, na 24 V OTEVRENO.\n  digitalWrite(PIN_VENTIL_TEPLA, otevrit ? HIGH : LOW);\n  digitalWrite(PIN_VENTIL_STUDENA, otevrit ? HIGH : LOW);\n  ventilyOtevrene = otevrit;\n  if (otevrit) otevrenoOdMs = millis();\n}\n\nvoid napajeniSenzoru(bool zapnout)\n{\n  // AP21410FM-7 ma active-LOW EN.\n  digitalWrite(PIN_SENSOR_PWR_EN_N, zapnout ? LOW : HIGH);\n}\n\nRezim ctiRezim()\n{\n  const bool on  = digitalRead(PIN_REZIM_ON_N)  == LOW;\n  const bool off = digitalRead(PIN_REZIM_OFF_N) == LOW;\n\n  // Obe LOW = neplatna kombinace, prednost ma bezpecne OFF.\n  if (off) return Rezim::OFF;\n  if (on)  return Rezim::ON;\n  return Rezim::AUTO; // oba vstupy HIGH i bez osazeneho prepinace\n}\n\nvoid aktualizujRezim(uint32_t ted)\n{\n  const Rezim novy = ctiRezim();\n  if (novy != kandidatRezimu)\n  {\n    kandidatRezimu = novy;\n    rezimOdMs = ted;\n  }\n  if (kandidatRezimu != rezim && ted - rezimOdMs >= ODRUSENI_PREPINACE_MS)\n  {\n    rezim = kandidatRezimu;\n    // Vstup do AUTO vzdy vyzaduje nove potvrzeni objektu.\n    if (rezim == Rezim::AUTO)\n    {\n      potvrzenyObjekt = false;\n      objektKandidat = false;\n    }\n  }\n}\n\nvoid aktualizujPripojeni(uint32_t ted)\n{\n  const bool nove = (digitalRead(PIN_USB_ATTACH_N) == LOW);\n  if (nove != usbKandidat)\n  {\n    usbKandidat = nove;\n    usbZmenaMs = ted;\n  }\n  if (usbKandidat != usbPripojen && ted - usbZmenaMs >= ODRUSENI_PREPINACE_MS)\n  {\n    usbPripojen = usbKandidat;\n  }\n}\n\nvoid zrusDetekci()\n{\n  objektKandidat = false;\n  potvrzenyObjekt = false;\n  prazdnaZona = false;\n}\n\nvoid restartSenzoruPozdeji(uint32_t ted)\n{\n  senzorPripraven = false;\n  zrusDetekci();\n  napajeniSenzoru(false);\n  stavSenzoru = SenzorStav::CEKANI_NA_RETRY;\n  stavSenzoruOdMs = ted;\n}\n\nbool inicializujSenzor()\n{\n  senzor.setTimeout(250);  // I2C inicializace se nesmi zacyklit natrvalo\n\n  // 0x29 je vychozi I2C adresa VL53L1X.\n  Wire.beginTransmission(0x29);\n  if (Wire.endTransmission() != 0) return false;\n  if (!senzor.init()) return false;\n  if (!senzor.setDistanceMode(VL53L1X::Short)) return false;\n  if (!senzor.setMeasurementTimingBudget(TIMING_BUDGET_US)) return false;\n\n  senzor.setROISize(ROI_SIRKA, ROI_VYSKA);\n  senzor.startContinuous(PERIODA_MERENI_MS);\n  return senzor.last_status == 0;\n}\n\nvoid zpracujVzdalenost(uint16_t mm, bool platne, uint32_t ted)\n{\n  const bool vZone = platne && mm >= DETEKCE_OD_MM && mm <= DETEKCE_DO_MM;\n\n  if (vZone)\n  {\n    prazdnaZona = false;\n    if (!objektKandidat)\n    {\n      objektKandidat = true;\n      objektOdMs = ted;\n    }\n    if (ted - objektOdMs >= POTVRZENI_MS)\n    {\n      potvrzenyObjekt = true;\n      naposledyObjektMs = ted;\n    }\n  }\n  else\n  {\n    objektKandidat = false;\n    if (!prazdnaZona)\n    {\n      prazdnaZona = true;\n      prazdnaZonaOdMs = ted;\n    }\n    // Po prekroceni limitu je nutne objekt na chvili opravdu oddalit.\n    if (blokaceLimitem && ted - prazdnaZonaOdMs >= DOBEH_VODY_MS)\n    {\n      blokaceLimitem = false;\n      potvrzenyObjekt = false;\n    }\n  }\n}\n\nvoid aktualizujSenzor(uint32_t ted)\n{\n  if (!usbPripojen)\n  {\n    if (stavSenzoru != SenzorStav::ODPOJEN)\n    {\n      napajeniSenzoru(false);\n      stavSenzoru = SenzorStav::ODPOJEN;\n      senzorPripraven = false;\n      zrusDetekci();\n    }\n    return;\n  }\n\n  switch (stavSenzoru)\n  {\n    case SenzorStav::ODPOJEN:\n      napajeniSenzoru(true);\n      stavSenzoruOdMs = ted;\n      stavSenzoru = SenzorStav::CEKANI_NA_START;\n      break;\n\n    case SenzorStav::CEKANI_NA_START:\n      if (ted - stavSenzoruOdMs >= CEKANI_NA_NAPAJENI_MS)\n      {\n        if (inicializujSenzor())\n        {\n          senzorPripraven = true;\n          posledniDataMs = ted;\n          zrusDetekci();\n          stavSenzoru = SenzorStav::BEZI;\n        }\n        else restartSenzoruPozdeji(ted);\n      }\n      break;\n\n    case SenzorStav::BEZI:\n      if (senzor.dataReady())\n      {\n        const uint16_t mm = senzor.read(false); // neblokujici cteni\n        if (senzor.last_status != 0 || senzor.timeoutOccurred())\n        {\n          restartSenzoruPozdeji(ted);\n          break;\n        }\n        posledniDataMs = ted;\n        const bool platne = (senzor.ranging_data.range_status == VL53L1X::RangeValid);\n        zpracujVzdalenost(mm, platne, ted);\n      }\n      if (ted - posledniDataMs > MAX_BEZ_DAT_MS)\n      {\n        restartSenzoruPozdeji(ted);\n      }\n      break;\n\n    case SenzorStav::CEKANI_NA_RETRY:\n      if (ted - stavSenzoruOdMs >= NOVY_POKUS_MS)\n      {\n        napajeniSenzoru(true);\n        stavSenzoruOdMs = ted;\n        stavSenzoru = SenzorStav::CEKANI_NA_START;\n      }\n      break;\n  }\n}\n\nvoid aktualizujVentily(uint32_t ted)\n{\n  bool otevrit = false;\n\n  switch (rezim)\n  {\n    case Rezim::OFF:\n      otevrit = false;\n      break;\n\n    case Rezim::ON:\n      otevrit = true; // rucni rezim funguje i pri chybe senzoru\n      break;\n\n    case Rezim::AUTO:\n      otevrit = senzorPripraven && !blokaceLimitem && potvrzenyObjekt &&\n                (ted - naposledyObjektMs <= DOBEH_VODY_MS);\n      if (otevrit && ventilyOtevrene && ted - otevrenoOdMs >= MAX_PRUTOK_MS)\n      {\n        blokaceLimitem = true;\n        otevrit = false;\n      }\n      break;\n  }\n\n  if (otevrit != ventilyOtevrene) nastavVentily(otevrit);\n}\n\nvoid aktualizujLed(uint32_t ted)\n{\n  bool zelena = false;\n  bool cervena = false;\n\n  if (rezim == Rezim::OFF)\n  {\n    cervena = true;\n  }\n  else if (rezim == Rezim::ON)\n  {\n    zelena = true;\n  }\n  else if (blokaceLimitem)\n  {\n    cervena = (ted / 125UL) % 2U == 0U; // rychle blikani\n  }\n  else if (!senzorPripraven)\n  {\n    cervena = (ted / 500UL) % 2U == 0U; // chyba/odpojeno\n  }\n  else if (ventilyOtevrene)\n  {\n    zelena = (ted / 500UL) % 2U == 0U; // voda tece\n  }\n  else\n  {\n    zelena = true; // AUTO pripraveno\n  }\n\n  digitalWrite(PIN_LED_ZELENA, zelena ? HIGH : LOW);\n  digitalWrite(PIN_LED_CERVENA, cervena ? HIGH : LOW);\n}\n\nvoid setup()\n{\n  // Bezpecny startup: nejdriv nastavit vystupy LOW, pak jejich smer.\n  digitalWrite(PIN_VENTIL_TEPLA, LOW);\n  digitalWrite(PIN_VENTIL_STUDENA, LOW);\n  pinMode(PIN_VENTIL_TEPLA, OUTPUT);\n  pinMode(PIN_VENTIL_STUDENA, OUTPUT);\n\n  digitalWrite(PIN_SENSOR_PWR_EN_N, HIGH); // active LOW, tedy vypnuto\n  pinMode(PIN_SENSOR_PWR_EN_N, OUTPUT);\n\n  digitalWrite(PIN_LED_ZELENA, LOW);\n  digitalWrite(PIN_LED_CERVENA, LOW);\n  pinMode(PIN_LED_ZELENA, OUTPUT);\n  pinMode(PIN_LED_CERVENA, OUTPUT);\n\n  pinMode(PIN_REZIM_ON_N, INPUT_PULLUP);\n  pinMode(PIN_REZIM_OFF_N, INPUT_PULLUP);\n  pinMode(PIN_USB_ATTACH_N, INPUT_PULLUP);\n\n  Wire.begin();\n  Wire.setClock(100000); // spolehlivejsi pro kabel mezi obema PCB\n\n  // Watchdog chrani pred zablokovanim programu / I2C (cca 4 sekundy).\n  // Starsi avr-libc v Arduino AVR GCC 7.3 nema symbol WDTO_4S pro megaAVR-0.\n  // Nastaveni registru je primo podporovane ATmega4808 a MegaCoreX.\n  while (WDT.STATUS & WDT_SYNCBUSY_bm) { }\n  _PROTECTED_WRITE(WDT.CTRLA, WDT_PERIOD_4KCLK_gc);\n}\n\nvoid loop()\n{\n  wdt_reset();\n  const uint32_t ted = millis();\n\n  aktualizujRezim(ted);\n  aktualizujPripojeni(ted);\n  aktualizujSenzor(ted);\n  aktualizujVentily(ted);\n  aktualizujLed(ted);\n}\n"
-    },
-    "current_release_firmware": {
-      "version": "v1.9",
-      "date": "2026-12-06",
-      "source_file": "Kitchen_Water_Saver_RevA_v1_9_U7_DOBEH_500_1500_DOSAH_AUTO_25.ino",
-      "sha256": "e5fd40181894f7341a15198c5280642cf99b9d93bd67b75f5bc7fb893d31cd7a",
-      "status": "Aktuální obnovený zdrojový firmware projektu. Přesný zdroj je archivován; před podpisem EU prohlášení o shodě musí být znovu regresně ověřen na finální PCB revizi 10. 12. 2026.",
-      "build_environment": {
-        "mcu": "ATmega4808-AU",
-        "clock": "16 MHz project configuration",
-        "arduino_core": "MegaCoreX 1.1.5 project baseline",
-        "board_pinout": "32 pin standard",
-        "programmer": "jtag2updi / UPDI",
-        "toolchain_note": "Project records mention Avrdude 8.0-arduino.1",
-        "libraries": [
-          "VL53L1X by Pololu",
-          "EEPROM (MegaCoreX/AVR core)",
-          "Wire"
-        ],
-        "i2c_clock_hz": 100000
-      },
-      "u7_configuration": {
-        "pins_1_2_open": "run-on 500 ms",
-        "pins_1_2_linked": "run-on 1500 ms",
-        "pins_2_3_open": "automatic sink-bottom calibration; detection upper limit = measured bottom minus 100 mm",
-        "pins_2_3_linked": "fixed detection reach 250 mm from sensor",
-        "combined": "Both jumpers may be linked: fixed 250 mm reach + 1500 ms run-on."
-      },
-      "calibration": {
-        "mode": "VL53L1X Long",
-        "samples": 20,
-        "max_spread_mm": 50,
-        "bottom_valid_range_mm": [
-          300,
-          1600
-        ],
-        "detection_offset_from_bottom_mm": 100,
-        "max_change_from_saved_bottom_mm": 80,
-        "timeout_ms": 7000,
-        "retry_ms": 3000,
-        "eeprom": "Stores bottom distance with magic, installation number and complement check; EEPROM.put limits unnecessary rewrites.",
-        "first_calibration_requirement": "Sink must be empty; a stationary object cannot be optically distinguished from the sink bottom."
-      },
-      "safety_behavior": [
-        "NC valves are LOW/off at startup and close on loss of control power.",
-        "Sensor power switch starts disabled; sensor is enabled only after USB-C attach detection.",
-        "No flow is allowed while automatic calibration is invalid/incomplete.",
-        "Sensor data timeout is 500 ms; sensor is power-cycled and retried after 2 s.",
-        "Continuous flow limit is 120 s, followed by lockout until the detection zone has been empty for 700 ms.",
-        "Watchdog is configured to approximately 4 s.",
-        "I2C bus is 100 kHz.",
-        "LED outputs are active HIGH; the source comment about reversed prototype LED polarity is historical and does not apply to the corrected final controller PCB."
-      ],
-      "source_code": "/*\n  KITCHEN WATER SAVER - Controller Rev.A\n  Firmware v1.9 / 2026-12-06\n\n  Hardware:\n    - ATmega4808-AU, pouzdro TQFP32 (MegaCoreX: 32 pin standard)\n    - TOF400C / VL53L1X, I2C, adresa 0x29\n    - 2x ventil Sanela VE-RPE4115NC, 24 V DC, NC\n    - ovladace MOSFET Q1/Q2, zelena LED, cervena LED\n    - U7, dva nezavisle vstupy proti spolecnemu pinu 2 (GND):\n      * pin 1-2 rozpojen: dobeh 500 ms; propojen: dobeh 1500 ms\n      * pin 2-3 rozpojen: automaticka kalibrace dna - 10 cm\n      * pin 2-3 propojen: pevny dosah 25 cm od senzoru\n      * obe dvojice mohou byt propojene soucasne: 25 cm + 1500 ms\n    - v pevnem rezimu se NEmeni EEPROM ani se nevyzaduje kalibrace\n    - v automatickem rezimu: kalibrace prazdneho drezu po zapnuti,\n      zaloha v EEPROM (pripadny rozdil pres 8 cm odmitne nove mereni)\n    - pro prvni kalibraci MUSI byt drez prazdny; klidny hrnec nejde\n      opticky rozeznat od dna drezu\n\n  Arduino IDE:\n    1) Spravce desek: MegaCoreX (MCUdude)\n       https://mcudude.github.io/MegaCoreX/package_MCUdude_MegaCoreX_index.json\n    2) Vybrat ATmega4808, pinout \"32 pin standard\", nahrat pres UPDI.\n    3) Spravce knihoven: VL53L1X by Pololu.\n\n  DULEZITE: konektor USB-C mezi kontrolerem a senzorem neni standardni\n  USB datovy port. Nepripojujte do nej PC ani bezne USB periferie.\n\n  Toto je prvni prototypova verze. Pred napojenim na vodu otestujte vystupy,\n  polarity a cele chovani s odpojenymi ventily / bez tlaku vody.\n*/\n\n#include <Arduino.h>\n#include <Wire.h>\n#include <VL53L1X.h>\n#include <EEPROM.h>\n#include <avr/wdt.h>\n\n#if !defined(MEGACOREX) || !defined(MEGACOREX_DEFAULT_32PIN_PINOUT)\n  #error \"Vyberte MegaCoreX / ATmega4808 / 32 pin standard.\"\n#endif\n\n// ============================================================================\n// UZIVATELSKE NASTAVENI\n// ============================================================================\nconstexpr uint16_t DETEKCE_OD_MM          = 70;       // min. vzdalenost 7 cm\nconstexpr uint16_t ODSTUP_OD_DNA_MM      = 100;      // kalibrace: dno minus 10 cm\nconstexpr uint16_t PEVNY_DOSAH_MM        = 250;      // propojeni U7/2-3: dosah do 25 cm\n\n// Pri prestehovani senzoru na jinou vysku zvyste CISLO_INSTALACE na 2, 3...\n// Tim se ignoruje ulozena kalibrace a provede se nova (prazdny drez!).\nconstexpr uint8_t  CISLO_INSTALACE       = 1;\n\nconstexpr uint16_t POTVRZENI_MS           = 80;\nconstexpr uint16_t DOBEH_KRATKY_MS        = 500;      // rozpojene U7/1-2\nconstexpr uint16_t DOBEH_DLOUHY_MS        = 1500;     // propojene U7/1-2\nconstexpr uint16_t RESET_BLOKACE_MS       = 700;\nconstexpr uint32_t MAX_PRUTOK_MS          = 120000UL; // 120 s, jen AUTO\n\n// Kalibrace: 20 po sobe jdoucich platnych mereni s malym rozptylem.\nconstexpr uint8_t  KAL_POCET_MERENI       = 20;\nconstexpr uint16_t KAL_MAX_ROZPTYL_MM     = 50;       // max-min jednotlivych mereni\nconstexpr uint16_t KAL_MAX_ZMENA_MM       = 80;       // ochrana ulozene hodnoty\nconstexpr uint16_t KAL_MIN_DNO_MM         = 300;      // 30 cm\nconstexpr uint16_t KAL_MAX_DNO_MM         = 1600;     // 160 cm\nconstexpr uint32_t KAL_TIMEOUT_MS         = 7000UL;\nconstexpr uint32_t KAL_RETRY_MS           = 3000UL;   // pokud zadna platna kalibrace\nconstexpr uint16_t EEPROM_MIN_ZMENA_MM    = 10;       // omezeni zapisu EEPROM\n\n// Rezimu Long dovoluje zmerit i vzdaleny drez.\nconstexpr uint16_t PERIODA_MERENI_MS      = 70;\nconstexpr uint32_t TIMING_BUDGET_US       = 50000UL;\nconstexpr uint8_t  ROI_SIRKA              = 16;\nconstexpr uint8_t  ROI_VYSKA              = 16;\n\nconstexpr uint16_t CEKANI_NA_NAPAJENI_MS  = 150;\nconstexpr uint16_t MAX_BEZ_DAT_MS         = 500;\nconstexpr uint16_t NOVY_POKUS_MS          = 2000;\nconstexpr uint16_t ODRUSENI_PREPINACE_MS  = 30;\n\nstatic_assert(KAL_MIN_DNO_MM > DETEKCE_OD_MM + ODSTUP_OD_DNA_MM,\n              \"Minimum dna musi presahovat zvolenou detekcni zonu.\");\nstatic_assert(KAL_MIN_DNO_MM < KAL_MAX_DNO_MM, \"Neplatne meze kalibrace.\");\nstatic_assert(KAL_POCET_MERENI > 2, \"Prilis malo kalibracnich mereni.\");\nstatic_assert(ROI_SIRKA >= 4 && ROI_SIRKA <= 16, \"ROI sirka 4 az 16.\");\nstatic_assert(ROI_VYSKA >= 4 && ROI_VYSKA <= 16, \"ROI vyska 4 az 16.\");\n\n// ============================================================================\n// ZAPOJENI PODLE CONTROLLER REVA, 2026-11-09\n// ============================================================================\nconstexpr uint8_t PIN_VENTIL_TEPLA     = PIN_PC0; // HIGH = NC ventil otevre\nconstexpr uint8_t PIN_VENTIL_STUDENA   = PIN_PC1; // HIGH = NC ventil otevre\nconstexpr uint8_t PIN_DOBEH_1500_N      = PIN_PC2; // U7/1-2 spojeno (LOW) = 1500 ms\nconstexpr uint8_t PIN_DOSAH_25_N        = PIN_PC3; // U7/2-3 spojeno (LOW) = 25 cm\nconstexpr uint8_t PIN_LED_ZELENA      = PIN_PD0;\nconstexpr uint8_t PIN_LED_CERVENA     = PIN_PD1;\nconstexpr uint8_t PIN_USB_ATTACH_N    = PIN_PD2; // LOW = senzor USB-C pripojen\nconstexpr uint8_t PIN_SENSOR_PWR_EN_N = PIN_PD3; // LOW = 5V senzor zapnut\n\n// I2C: SDA=PA2, SCL=PA3, hardwarove piny Wire v MegaCoreX.\n\nenum class Rezim : uint8_t { KAL_500, KAL_1500, PEVNY_25_500, PEVNY_25_1500 };\nenum class SenzorStav : uint8_t { ODPOJEN, CEKANI_NA_START, BEZI, CEKANI_NA_RETRY };\n\nVL53L1X senzor;\n\nRezim rezim = Rezim::KAL_500;\nRezim kandidatRezimu = Rezim::KAL_500;\nuint32_t rezimOdMs = 0;\n\nbool usbPripojen = false;\nbool usbKandidat = false;\nuint32_t usbZmenaMs = 0;\n\nSenzorStav stavSenzoru = SenzorStav::ODPOJEN;\nuint32_t stavSenzoruOdMs = 0;\nuint32_t posledniDataMs = 0;\nbool senzorPripraven = false;\n\nbool objektKandidat = false;\nuint32_t objektOdMs = 0;\nbool potvrzenyObjekt = false;\nbool objektPraveVZone = false;  // ponechano pro pripadne ladeni\nuint32_t naposledyObjektMs = 0;\n\nbool prazdnaZona = false;\nuint32_t prazdnaZonaOdMs = 0;\nbool blokaceLimitem = false;\n\nbool ventilyOtevrene = false;\nuint32_t otevrenoOdMs = 0;\n\n// Ulozena kalibrace. Komplement chrani pred nahodnymi bajty v EEPROM.\nstruct KalibraceZaznam {\n  uint16_t magic;\n  uint8_t  instalace;\n  uint16_t dnoMm;\n  uint16_t kontrola;\n};\nconstexpr uint16_t KAL_MAGIC = 0xC6E2;\n\nbool existujeUlozeneDno = false;\nuint16_t ulozeneDnoMm = 0;\nuint16_t aktualniDnoMm = 0;\nbool kalibracePlatna = false;\nbool kalibraceDokoncena = false;\nbool kalibraceProbiha = false;\nuint32_t kalibraceOdMs = 0;\nuint32_t posledniNeuspechKalMs = 0;\nuint8_t kalPocet = 0;\nuint32_t kalSoucet = 0;\nuint16_t kalMin = 0;\nuint16_t kalMax = 0;\n\nbool pouzivaKalibraci()\n{\n  return rezim == Rezim::KAL_500 || rezim == Rezim::KAL_1500;\n}\n\nuint16_t vybranyDobehMs()\n{\n  return (rezim == Rezim::KAL_1500 || rezim == Rezim::PEVNY_25_1500)\n         ? DOBEH_DLOUHY_MS : DOBEH_KRATKY_MS;\n}\n\nuint16_t rozdilMm(uint16_t a, uint16_t b)\n{\n  return a > b ? a - b : b - a;\n}\n\nvoid nactiUlozeneDno()\n{\n  KalibraceZaznam z;\n  EEPROM.get(0, z);\n  existujeUlozeneDno =\n      (z.magic == KAL_MAGIC &&\n       z.instalace == CISLO_INSTALACE &&\n       z.dnoMm >= KAL_MIN_DNO_MM && z.dnoMm <= KAL_MAX_DNO_MM &&\n       z.kontrola == static_cast<uint16_t>(~z.dnoMm));\n  if (existujeUlozeneDno) ulozeneDnoMm = z.dnoMm;\n}\n\nvoid ulozDno(uint16_t dnoMm)\n{\n  if (existujeUlozeneDno && rozdilMm(ulozeneDnoMm, dnoMm) < EEPROM_MIN_ZMENA_MM)\n    return;\n\n  const KalibraceZaznam z = {\n    KAL_MAGIC, CISLO_INSTALACE, dnoMm, static_cast<uint16_t>(~dnoMm)\n  };\n  EEPROM.put(0, z); // EEPROM.put pouziva update (beze zmeny neprepisuje)\n  ulozeneDnoMm = dnoMm;\n  existujeUlozeneDno = true;\n}\n\nvoid vynulujVzorkyKalibrace()\n{\n  kalPocet = 0;\n  kalSoucet = 0;\n  kalMin = 0;\n  kalMax = 0;\n}\n\nvoid zacniKalibraci(uint32_t ted)\n{\n  kalibraceProbiha = true;\n  kalibraceDokoncena = false;\n  kalibracePlatna = false; // AUTO nema vodu, dokud kalibrace neskonci\n  kalibraceOdMs = ted;\n  vynulujVzorkyKalibrace();\n  potvrzenyObjekt = false;\n  objektKandidat = false;\n  objektPraveVZone = false;\n}\n\nvoid dokonciKalibraci(uint16_t namereneDnoMm)\n{\n  // 0 = neuspech, nebo nepripustna zmena oproti EEPROM.\n  uint16_t vybraneDnoMm = 0;\n  if (namereneDnoMm >= KAL_MIN_DNO_MM && namereneDnoMm <= KAL_MAX_DNO_MM)\n  {\n    if (!existujeUlozeneDno ||\n        rozdilMm(namereneDnoMm, ulozeneDnoMm) <= KAL_MAX_ZMENA_MM)\n    {\n      vybraneDnoMm = namereneDnoMm;\n      ulozDno(vybraneDnoMm);\n    }\n  }\n  if (!vybraneDnoMm && existujeUlozeneDno)\n    vybraneDnoMm = ulozeneDnoMm; // pri obsazenem drezu ponech ulozeny stav\n\n  kalibraceProbiha = false;\n  kalibracePlatna = (vybraneDnoMm != 0);\n  kalibraceDokoncena = kalibracePlatna;\n  aktualniDnoMm = vybraneDnoMm;\n  // Kdyz neni ani zaloha, zkousej kalibrovat znovu po dalsim intervalu.\n  posledniNeuspechKalMs = millis();\n  potvrzenyObjekt = false;\n  objektKandidat = false;\n  objektPraveVZone = false;\n}\n\nvoid pridejKalibracniVzorek(uint16_t mm, bool platne)\n{\n  if (!kalibraceProbiha) return;\n  if (!platne || mm < KAL_MIN_DNO_MM || mm > KAL_MAX_DNO_MM)\n  {\n    vynulujVzorkyKalibrace();\n    return;\n  }\n\n  if (kalPocet == 0)\n  {\n    kalMin = mm;\n    kalMax = mm;\n    kalSoucet = mm;\n    kalPocet = 1;\n  }\n  else\n  {\n    const uint16_t novyMin = mm < kalMin ? mm : kalMin;\n    const uint16_t novyMax = mm > kalMax ? mm : kalMax;\n    if (novyMax - novyMin > KAL_MAX_ROZPTYL_MM)\n    {\n      // Objekt se pohnul; hledej novou souvislou sadu mereni.\n      kalMin = mm;\n      kalMax = mm;\n      kalSoucet = mm;\n      kalPocet = 1;\n    }\n    else\n    {\n      kalMin = novyMin;\n      kalMax = novyMax;\n      kalSoucet += mm;\n      ++kalPocet;\n    }\n  }\n  if (kalPocet >= KAL_POCET_MERENI)\n  {\n    const uint16_t prumer = static_cast<uint16_t>(kalSoucet / kalPocet);\n    dokonciKalibraci(prumer);\n  }\n}\n\nvoid nastavVentily(bool otevrit)\n{\n  // Dva NC ventily: bez proudu ZAVRENO, na 24 V OTEVRENO.\n  digitalWrite(PIN_VENTIL_TEPLA, otevrit ? HIGH : LOW);\n  digitalWrite(PIN_VENTIL_STUDENA, otevrit ? HIGH : LOW);\n  ventilyOtevrene = otevrit;\n  if (otevrit) otevrenoOdMs = millis();\n}\n\nvoid napajeniSenzoru(bool zapnout)\n{\n  // AP21410FM-7 ma active-LOW EN.\n  digitalWrite(PIN_SENSOR_PWR_EN_N, zapnout ? LOW : HIGH);\n}\n\nRezim ctiRezim()\n{\n  const bool dlouhyDobeh = (digitalRead(PIN_DOBEH_1500_N) == LOW);\n  const bool pevnyDosah = (digitalRead(PIN_DOSAH_25_N) == LOW);\n\n  if (pevnyDosah)\n    return dlouhyDobeh ? Rezim::PEVNY_25_1500 : Rezim::PEVNY_25_500;\n  return dlouhyDobeh ? Rezim::KAL_1500 : Rezim::KAL_500;\n}\n\nuint16_t maximalniDosahMm()\n{\n  if (!pouzivaKalibraci()) return PEVNY_DOSAH_MM;\n  if (!kalibracePlatna) return 0;\n  return aktualniDnoMm > ODSTUP_OD_DNA_MM\n       ? aktualniDnoMm - ODSTUP_OD_DNA_MM : 0;\n}\n\nvoid aktualizujRezim(uint32_t ted)\n{\n  const Rezim novy = ctiRezim();\n  if (novy != kandidatRezimu)\n  {\n    kandidatRezimu = novy;\n    rezimOdMs = ted;\n  }\n  if (kandidatRezimu != rezim && ted - rezimOdMs >= ODRUSENI_PREPINACE_MS)\n  {\n    const bool puvodniPouzivalKalibraci = pouzivaKalibraci();\n    rezim = kandidatRezimu;\n    if (pouzivaKalibraci() != puvodniPouzivalKalibraci)\n    {\n      // Pri prechodu mezi 25 cm a kalibraci nesmi zustat predchozi\n      // detekce (ani dobeh) a otevrit vodu v jine zone.\n      potvrzenyObjekt = false;\n      objektKandidat = false;\n      objektPraveVZone = false;\n      prazdnaZona = false;\n      kalibraceProbiha = false;\n      if (pouzivaKalibraci())\n      {\n        // Prechod z pevneho dosahu na AUTO vyzada novou kalibraci.\n        kalibracePlatna = false;\n        kalibraceDokoncena = false;\n        posledniNeuspechKalMs = 0;\n      }\n      // Pri prechodu na pevnych 25 cm zustava ulozene dno v EEPROM.\n    }\n  }\n}\n\nvoid aktualizujPripojeni(uint32_t ted)\n{\n  const bool nove = (digitalRead(PIN_USB_ATTACH_N) == LOW);\n  if (nove != usbKandidat)\n  {\n    usbKandidat = nove;\n    usbZmenaMs = ted;\n  }\n  if (usbKandidat != usbPripojen && ted - usbZmenaMs >= ODRUSENI_PREPINACE_MS)\n  {\n    usbPripojen = usbKandidat;\n  }\n}\n\nvoid zrusDetekci()\n{\n  objektKandidat = false;\n  potvrzenyObjekt = false;\n  objektPraveVZone = false;\n  prazdnaZona = false;\n}\n\nvoid restartSenzoruPozdeji(uint32_t ted)\n{\n  senzorPripraven = false;\n  kalibracePlatna = false;\n  kalibraceDokoncena = false;\n  kalibraceProbiha = false;\n  zrusDetekci();\n  napajeniSenzoru(false);\n  stavSenzoru = SenzorStav::CEKANI_NA_RETRY;\n  stavSenzoruOdMs = ted;\n}\n\nbool inicializujSenzor()\n{\n  senzor.setTimeout(250);  // I2C inicializace se nesmi zacyklit natrvalo\n\n  // 0x29 je vychozi I2C adresa VL53L1X.\n  Wire.beginTransmission(0x29);\n  if (Wire.endTransmission() != 0) return false;\n  if (!senzor.init()) return false;\n  if (!senzor.setDistanceMode(VL53L1X::Long)) return false;\n  if (!senzor.setMeasurementTimingBudget(TIMING_BUDGET_US)) return false;\n\n  senzor.setROISize(ROI_SIRKA, ROI_VYSKA);\n  senzor.startContinuous(PERIODA_MERENI_MS);\n  return senzor.last_status == 0;\n}\n\nvoid zpracujVzdalenost(uint16_t mm, bool platne, uint32_t ted)\n{\n  const bool vZone = platne && mm >= DETEKCE_OD_MM && mm <= maximalniDosahMm();\n  // Detekcni zona je vybrana podle U7 (kalibrace nebo pevnych 25 cm).\n  objektPraveVZone = vZone;\n\n  if (vZone)\n  {\n    prazdnaZona = false;\n    if (!objektKandidat)\n    {\n      objektKandidat = true;\n      objektOdMs = ted;\n    }\n    if (ted - objektOdMs >= POTVRZENI_MS)\n    {\n      potvrzenyObjekt = true;\n      naposledyObjektMs = ted;\n    }\n  }\n  else\n  {\n    objektKandidat = false;\n    if (!prazdnaZona)\n    {\n      prazdnaZona = true;\n      prazdnaZonaOdMs = ted;\n    }\n    // Po prekroceni limitu je nutne objekt na chvili opravdu oddalit.\n    if (blokaceLimitem && ted - prazdnaZonaOdMs >= RESET_BLOKACE_MS)\n    {\n      blokaceLimitem = false;\n      potvrzenyObjekt = false;\n    }\n  }\n}\n\nvoid aktualizujSenzor(uint32_t ted)\n{\n  if (!usbPripojen)\n  {\n    if (stavSenzoru != SenzorStav::ODPOJEN)\n    {\n      napajeniSenzoru(false);\n      stavSenzoru = SenzorStav::ODPOJEN;\n      senzorPripraven = false;\n      kalibracePlatna = false;\n      kalibraceDokoncena = false;\n      kalibraceProbiha = false;\n      zrusDetekci();\n    }\n    return;\n  }\n\n  switch (stavSenzoru)\n  {\n    case SenzorStav::ODPOJEN:\n      napajeniSenzoru(true);\n      stavSenzoruOdMs = ted;\n      stavSenzoru = SenzorStav::CEKANI_NA_START;\n      break;\n\n    case SenzorStav::CEKANI_NA_START:\n      if (ted - stavSenzoruOdMs >= CEKANI_NA_NAPAJENI_MS)\n      {\n        if (inicializujSenzor())\n        {\n          senzorPripraven = true;\n          kalibraceDokoncena = false;\n          kalibraceProbiha = false;\n          kalibracePlatna = false;\n          posledniDataMs = ted;\n          zrusDetekci();\n          stavSenzoru = SenzorStav::BEZI;\n        }\n        else restartSenzoruPozdeji(ted);\n      }\n      break;\n\n    case SenzorStav::BEZI:\n      // Kalibrace probiha POUZE s rozpojenymi U7/2-3.\n      if (!pouzivaKalibraci() && kalibraceProbiha)\n      {\n        kalibraceProbiha = false;\n        kalibraceDokoncena = false;\n        kalibracePlatna = false;\n      }\n      if (pouzivaKalibraci() && !kalibraceDokoncena && !kalibraceProbiha &&\n          (posledniNeuspechKalMs == 0 || ted - posledniNeuspechKalMs >= KAL_RETRY_MS))\n      {\n        zacniKalibraci(ted);\n      }\n      if (senzor.dataReady())\n      {\n        const uint16_t mm = senzor.read(false);\n        if (senzor.last_status != 0 || senzor.timeoutOccurred())\n        {\n          restartSenzoruPozdeji(ted);\n          break;\n        }\n        posledniDataMs = ted;\n        const bool platne = (senzor.ranging_data.range_status == VL53L1X::RangeValid);\n        if (pouzivaKalibraci() && kalibraceProbiha)\n          pridejKalibracniVzorek(mm, platne);\n        else if (!pouzivaKalibraci() || kalibraceDokoncena)\n          zpracujVzdalenost(mm, platne, ted);\n      }\n      if (pouzivaKalibraci() && kalibraceProbiha &&\n          ted - kalibraceOdMs >= KAL_TIMEOUT_MS)\n        dokonciKalibraci(0); // pouzij jenom zalozenu hodnotu, jinak zavri\n\n      if (ted - posledniDataMs > MAX_BEZ_DAT_MS)\n        restartSenzoruPozdeji(ted);\n      break;\n\n    case SenzorStav::CEKANI_NA_RETRY:\n      if (ted - stavSenzoruOdMs >= NOVY_POKUS_MS)\n      {\n        napajeniSenzoru(true);\n        stavSenzoruOdMs = ted;\n        stavSenzoru = SenzorStav::CEKANI_NA_START;\n      }\n      break;\n  }\n}\n\nvoid aktualizujVentily(uint32_t ted)\n{\n  // V rezimu 25 cm není kalibrace potrebna; jinak ano.\n  const bool dosahPripraven = !pouzivaKalibraci() ||\n                             (kalibraceDokoncena && kalibracePlatna);\n  bool otevrit = senzorPripraven && dosahPripraven &&\n                 !blokaceLimitem && potvrzenyObjekt &&\n                 (ted - naposledyObjektMs <= vybranyDobehMs());\n\n  if (otevrit && ventilyOtevrene && ted - otevrenoOdMs >= MAX_PRUTOK_MS)\n  {\n    blokaceLimitem = true;\n    otevrit = false;\n  }\n  if (otevrit != ventilyOtevrene) nastavVentily(otevrit);\n}\n\nvoid aktualizujLed(uint32_t ted)\n{\n  bool zelena = false;\n  bool cervena = false;\n\n  if (blokaceLimitem)\n  {\n    cervena = (ted / 125UL) % 2U == 0U; // rychle blikani\n  }\n  else if (!senzorPripraven || (pouzivaKalibraci() &&\n           (!kalibracePlatna || !kalibraceDokoncena)))\n  {\n    cervena = (ted / 500UL) % 2U == 0U; // chyba/kalibrace\n  }\n  else if (ventilyOtevrene)\n  {\n    zelena = (ted / 500UL) % 2U == 0U; // voda tece\n  }\n  else\n  {\n    zelena = true; // pripraveno\n  }\n\n  // U prototypu Rev.A jsou LED osazene s obracenou polaritou.\n  // Proto je jejich indikace nefunkcni; kod je ponechan pro opravenou PCB.\n  digitalWrite(PIN_LED_ZELENA, zelena ? HIGH : LOW);\n  digitalWrite(PIN_LED_CERVENA, cervena ? HIGH : LOW);\n}\n\nvoid setup()\n{\n  // Bezpecny startup: nejdriv nastavit vystupy LOW, pak jejich smer.\n  digitalWrite(PIN_VENTIL_TEPLA, LOW);\n  digitalWrite(PIN_VENTIL_STUDENA, LOW);\n  pinMode(PIN_VENTIL_TEPLA, OUTPUT);\n  pinMode(PIN_VENTIL_STUDENA, OUTPUT);\n\n  digitalWrite(PIN_SENSOR_PWR_EN_N, HIGH); // active LOW, tedy vypnuto\n  pinMode(PIN_SENSOR_PWR_EN_N, OUTPUT);\n\n  digitalWrite(PIN_LED_ZELENA, LOW);\n  digitalWrite(PIN_LED_CERVENA, LOW);\n  pinMode(PIN_LED_ZELENA, OUTPUT);\n  pinMode(PIN_LED_CERVENA, OUTPUT);\n\n  pinMode(PIN_DOBEH_1500_N, INPUT_PULLUP);\n  pinMode(PIN_DOSAH_25_N, INPUT_PULLUP);\n  pinMode(PIN_USB_ATTACH_N, INPUT_PULLUP);\n\n  nactiUlozeneDno();\n\n  Wire.begin();\n  Wire.setClock(100000); // spolehlivejsi pro kabel mezi obema PCB\n\n  // Watchdog chrani pred zablokovanim programu / I2C (cca 4 sekundy).\n  // Starsi avr-libc v Arduino AVR GCC 7.3 nema symbol WDTO_4S pro megaAVR-0.\n  // Nastaveni registru je primo podporovane ATmega4808 a MegaCoreX.\n  while (WDT.STATUS & WDT_SYNCBUSY_bm) { }\n  _PROTECTED_WRITE(WDT.CTRLA, WDT_PERIOD_4KCLK_gc);\n}\n\nvoid loop()\n{\n  wdt_reset();\n  const uint32_t ted = millis();\n\n  aktualizujRezim(ted);\n  aktualizujPripojeni(ted);\n  aktualizujSenzor(ted);\n  aktualizujVentily(ted);\n  aktualizujLed(ted);\n}\n"
-    },
-    "version_history": [
-      {
-        "version": "v1.0",
-        "date": "2026-11-10",
-        "status": "Fyzicky ověřená historická základna; původní PCB měla chybné zapojení LED."
-      },
-      {
-        "version": "v1.8",
-        "status": "Přechod k využití U7 pro volbu doběhu/dosahu."
-      },
-      {
-        "version": "v1.9",
-        "date": "2026-12-06",
-        "status": "Aktuální přesně obnovený zdroj: U7 500/1500 ms + auto-kalibrace / 25 cm, EEPROM kalibrace, 120s limit."
-      },
-      {
-        "version": "v2.0 concept",
-        "status": "Pouze koncept trojího mávnutí pro časovaný průtok; není součástí tohoto CE základu."
-      }
-    ]
-  },
-  "risk_assessment": [
-    {
-      "hazard": "Nekontrolovaný průtok vody / vytopení",
-      "causes": [
-        "Zamrznutí MCU",
-        "Falešná detekce senzoru",
-        "Porucha MOSFETu do zkratu",
-        "Chyba firmwaru"
-      ],
-      "consequences": "Poškození majetku, riziko uklouznutí, ztráta vody.",
-      "design_mitigations": [
-        "24V ventily jsou normálně zavřené (NC) a při výpadku napájení zavřou",
-        "Watchdog ATmega4808",
-        "V ověřeném FW je v AUTO režimu limit souvislého průtoku 120 s",
-        "Pulldowny R3/R4 na gate MOSFETů",
-        "Porucha senzoru v AUTO režimu vede k uzavření ventilů"
-      ],
-      "verification_required": [
-        "Fault-injection: odpojení senzoru během průtoku",
-        "Test resetu/watchdogu MCU",
-        "Test vypnutí po 120 s",
-        "Test bezpečného zavření při výpadku napájení"
-      ],
-      "residual_risk": "Střední do zmrazení finálního FW a dokončení dlouhodobých/poruchových testů.",
-      "id": "R-01"
-    },
-    {
-      "hazard": "Opaření horkou vodou",
-      "causes": [
-        "Teplý a studený ventil se spínají společně; směšovací baterie může být nastavena na příliš vysokou teplotu",
-        "Neočekávaná aktivace"
-      ],
-      "consequences": "Popálení / opaření.",
-      "design_mitigations": [
-        "Výrobek nereguluje teplotu; je určen pro stávající směšovací baterii",
-        "NC ventily při poruše bez napětí zavřou"
-      ],
-      "verification_required": [
-        "Návod musí požadovat bezpečné nastavení směšovací baterie a zakázat použití tam, kde není teplota výstupu kontrolována",
-        "Test neočekávané aktivace"
-      ],
-      "residual_risk": "Střední; ochrana proti příliš vysoké teplotě je mimo tento výrobek.",
-      "id": "R-02"
-    },
-    {
-      "hazard": "Úraz elektrickým proudem ze síťového napájení",
-      "causes": [
-        "Použití nevhodného adaptéru 230 V / 24 V",
-        "Poškozený napájecí zdroj"
-      ],
-      "consequences": "Úraz elektrickým proudem / požár.",
-      "design_mitigations": [
-        "Elektronika výrobku pracuje na 24 V DC; převod ze sítě je řešen externím zdrojem"
-      ],
-      "verification_required": [
-        "Zmrazit přesný model PSU",
-        "Požadovat SELV/PELV výstup a platné doklady CE/LVD/EMC/RoHS k dodávanému zdroji",
-        "Ověřit polaritu konektoru a značení"
-      ],
-      "residual_risk": "Nízké pro 24V část při použití vyhovujícího SELV zdroje; zdroj vyžaduje vlastní posouzení shody.",
-      "id": "R-03"
-    },
-    {
-      "hazard": "Zkrat / přehřátí 24V elektroniky",
-      "causes": [
-        "Zkrat v kabeláži",
-        "Porucha součástky",
-        "Přepětí nebo přechodový jev"
-      ],
-      "consequences": "Nadměrné zahřátí, kouř, požár, poškození.",
-      "design_mitigations": [
-        "Resetovatelná pojistka F1",
-        "TVS SMAJ33A",
-        "Vstupní ochranná dioda D1",
-        "Nízkonapěťová architektura",
-        "Požadavek na proudově omezený externí zdroj"
-      ],
-      "verification_required": [
-        "Test chování při zkratu / pojistky",
-        "Teplotní test při maximální zátěži a abnormálních stavech"
-      ],
-      "residual_risk": "Nízké až střední do dokončení testů abnormálního provozu.",
-      "id": "R-04"
-    },
-    {
-      "hazard": "Indukční špičky při spínání / poškození elektroniky",
-      "causes": [
-        "Odpojení proudu cívkou elektromagnetického ventilu"
-      ],
-      "consequences": "Poškození MOSFETu/MCU, EMC rušení, nežádoucí chování.",
-      "design_mitigations": [
-        "Flyback diody D2/D3 u ventilových zátěží",
-        "Low-side MOSFET spínače"
-      ],
-      "verification_required": [
-        "Osciloskopické měření špičky na drainu obou ventilů",
-        "EMC test při spínání ventilů"
-      ],
-      "residual_risk": "Nízké po ověření měřením.",
-      "id": "R-05"
-    },
-    {
-      "hazard": "Vniknutí vody / kondenzace do elektroniky",
-      "causes": [
-        "Instalace u dřezu",
-        "Ostřik vodou",
-        "Kondenzace"
-      ],
-      "consequences": "Koroze, zkrat, porucha funkce.",
-      "design_mitigations": [
-        "Nízkonapěťová elektronika; koncepce oddělené krabičky senzoru a kontroléru"
-      ],
-      "verification_required": [
-        "Dokončit konstrukci krabiček a otvorů/průchodek",
-        "Definovat instalační zónu",
-        "Pokud bude deklarováno IP, provést test podle IEC/EN 60529 pro deklarovaný stupeň"
-      ],
-      "residual_risk": "Střední do zmrazení finální mechaniky a environmentálního ověření.",
-      "id": "R-06"
-    },
-    {
-      "hazard": "Falešná aktivace optického senzoru",
-      "causes": [
-        "Reflexní povrchy",
-        "Okolní světelné podmínky",
-        "Objekt na hranici detekční zóny",
-        "Porucha senzoru"
-      ],
-      "consequences": "Neočekávané spuštění vody.",
-      "design_mitigations": [
-        "Režim VL53L1X Short",
-        "Potvrzení přítomnosti 80 ms v ověřeném FW",
-        "Kontrola platnosti měření",
-        "Timeout a restart senzoru"
-      ],
-      "verification_required": [
-        "Test tmavých/světlých/reflexních cílů, geometrie dřezu a rukou",
-        "Dlouhodobý test stability bez cíle"
-      ],
-      "residual_risk": "Střední do aplikačního ověření v reálné instalaci.",
-      "id": "R-07"
-    },
-    {
-      "hazard": "Porucha komunikace senzoru / zablokování I2C",
-      "causes": [
-        "Porucha kabelu/konektoru",
-        "ESD",
-        "Zamrznutí senzoru"
-      ],
-      "consequences": "Ztráta automatického řízení nebo nežádoucí stav.",
-      "design_mitigations": [
-        "I2C 100 kHz",
-        "BSS138 level-shifting",
-        "USBLC6-2SC6 ESD ochrana na obou PCB",
-        "HW spínač napájení senzoru AP21410",
-        "Finální kontrolér napájí +3V3_I2C ze spínaného USB_VBUS pro skutečný power-cycle",
-        "Timeout/retry a watchdog ve FW"
-      ],
-      "verification_required": [
-        "Opakovaný hot-plug test",
-        "ESD test",
-        "Fault-injection I2C",
-        "Test zotavení po power-cycle"
-      ],
-      "residual_risk": "Nízké až střední do dokončení EMC/poruchových testů.",
-      "id": "R-08"
-    },
-    {
-      "hazard": "Připojení proprietárního USB-C portu senzoru k běžnému USB zařízení",
-      "causes": [
-        "Konektor vypadá jako standardní USB-C"
-      ],
-      "consequences": "Poškození výrobku nebo připojeného zařízení; chybná funkce.",
-      "design_mitigations": [
-        "Port je elektricky proprietární a vodiče D+/D- používá pro I2C",
-        "CC detekce a řízené napájení VBUS"
-      ],
-      "verification_required": [
-        "Trvalé označení výrobku „SENSOR ONLY / NOT USB DATA“",
-        "Varování v návodu",
-        "Pokud riziko zůstane významné, zvážit v další revizi klíčovaný/nestandardní konektor"
-      ],
-      "residual_risk": "Střední, dokud není předvídatelné nesprávné použití omezeno jasným značením.",
-      "id": "R-09"
-    },
-    {
-      "hazard": "Vodní ráz / mechanický ráz v potrubí",
-      "causes": [
-        "Rychlé zavření NC elektromagnetických ventilů při vyšším průtoku"
-      ],
-      "consequences": "Hluk, namáhání hadic a spojů, možné netěsnosti.",
-      "design_mitigations": [
-        "Doběh vody ve FW snižuje četnost spínání, ale nezpomaluje vlastní zavření ventilu"
-      ],
-      "verification_required": [
-        "Instalační test při maximálním předpokládaném tlaku a průtoku",
-        "Stanovit přípustný tlak a instalační požadavky",
-        "V případě potřeby použít mechanický tlumič vodního rázu"
-      ],
-      "residual_risk": "Střední; v projektu bylo pozorováno, že intenzita rázu roste s průtokem.",
-      "id": "R-10"
-    },
-    {
-      "hazard": "EMC rušení způsobující chybnou funkci nebo nadměrné emise",
-      "causes": [
-        "Spínaný měnič",
-        "Přechodové děje ventilů",
-        "Delší kabely",
-        "ESD/RF pole"
-      ],
-      "consequences": "Nechtěné spuštění vody, reset, rušení jiných zařízení.",
-      "design_mitigations": [
-        "TVS/ESD ochrany",
-        "Blokovací kondenzátory",
-        "I2C 100 kHz",
-        "Flyback diody",
-        "Watchdog",
-        "Fail-safe logika senzoru v AUTO režimu"
-      ],
-      "verification_required": [
-        "EMC emise a odolnost na finální konfiguraci s nejdelšími povolenými kabely, přesným PSU a ventily"
-      ],
-      "residual_risk": "Neznámé do provedení formální EMC zkoušky.",
-      "id": "R-11"
-    },
-    {
-      "hazard": "Neshoda firmware/konfigurace mezi technickým spisem a expedovaným hardwarem",
-      "causes": [
-        "Nahrání jiné verze než archivovaná v1.9",
-        "Změna build prostředí/knihoven",
-        "Změna U7 konfigurace bez aktualizace výrobní dokumentace"
-      ],
-      "consequences": "Odlišné časování/detekční chování, neplatnost části validačních důkazů.",
-      "design_mitigations": [
-        "Přesný zdroj v1.9 je archivován se SHA-256",
-        "GitHub archiv odděluje aktuální v1.9 od historické v1.0",
-        "Výrobní změny mají podléhat change-control"
-      ],
-      "verification_required": [
-        "Regresně otestovat přesný build v1.9 na finálním PCB",
-        "Archivovat výsledný binární image a verze toolchainu/knihoven",
-        "Zavést programovací a end-of-line záznam s verzí/hash firmware"
-      ],
-      "residual_risk": "Střední do dokončení finální validace a řízení konfigurace; blokuje podpis DoC, pokud není uzavřeno.",
-      "id": "R-12"
-    }
-  ],
-  "regulatory_assessment": {
-    "ce_legislation": [
-      {
-        "instrument": "Directive 2014/30/EU – Electromagnetic Compatibility (EMC)",
-        "assessment": "Applicable to the finished electronic apparatus. Internal production control (Module A) permits manufacturer self-assessment; technical documentation and EU declaration are required.",
-        "status": "APPLICABLE – conformity not yet demonstrated until EMC evaluation/testing on frozen configuration.",
-        "official_source": "https://eur-lex.europa.eu/eli/dir/2014/30/oj"
-      },
-      {
-        "instrument": "Directive 2011/65/EU (RoHS), as amended including Delegated Directive (EU) 2015/863",
-        "assessment": "Applicable to EEE unless a specific exclusion applies. Technical evidence for restricted substances is required; EN IEC 63000:2018 is the harmonised documentation standard.",
-        "status": "APPLICABLE – BOM alone is insufficient; collect supplier/material declarations for PCB, components, cable, enclosure, sensor module, valves and any supplied PSU.",
-        "official_source": "https://eur-lex.europa.eu/eli/dir/2011/65/oj"
-      }
-    ],
-    "not_ce_but_relevant": [
-      {
-        "instrument": "Regulation (EU) 2023/988 – General Product Safety Regulation (GPSR)",
-        "assessment": "Applicable from 13 December 2024 to consumer products within scope; requires product risk analysis, technical documentation and traceability. It does not itself create CE marking.",
-        "official_source": "https://eur-lex.europa.eu/eli/reg/2023/988/oj"
-      },
-      {
-        "instrument": "Directive 2012/19/EU – WEEE",
-        "assessment": "Open-scope EEE waste/producer obligations may apply depending on placing on market and national implementation; not a CE-marking directive.",
-        "official_source": "https://eur-lex.europa.eu/eli/dir/2012/19/oj"
-      },
-      {
-        "instrument": "Regulation (EC) No 1907/2006 – REACH",
-        "assessment": "Substance/SVHC communication and restriction obligations may apply to articles and materials; maintain supplier declarations.",
-        "official_source": "https://eur-lex.europa.eu/eli/reg/2006/1907/oj"
-      }
-    ],
-    "assessed_not_applicable_or_conditional": [
-      {
-        "instrument": "Directive 2014/35/EU – Low Voltage Directive (LVD)",
-        "assessment": "The Water Saver itself is specified for 24 V DC, below the LVD lower DC threshold of 75 V, therefore the 24 V apparatus is outside LVD voltage scope. A supplied external 230 V/24 V PSU is separately within mains safety legislation and must have its own conformity evidence.",
-        "official_source": "https://eur-lex.europa.eu/eli/dir/2014/35/oj"
-      },
-      {
-        "instrument": "Directive 2014/53/EU – Radio Equipment Directive",
-        "assessment": "Not applicable to the documented design because it contains no intentional radio transmitter/receiver.",
-        "status": "NOT APPLICABLE to current design."
-      }
-    ]
-  },
-  "standards_strategy": {
-    "note": "Exact harmonised-standard status and editions must be rechecked on the date of the final conformity assessment. The following are the recommended technical basis, not a declaration that all have already been passed.",
-    "emc": [
-      "EN IEC 61000-6-1:2019 – generic immunity for residential, commercial and light-industrial environments (candidate basis; confirm current OJEU citation).",
-      "EN IEC 61000-6-3 current applicable edition – generic emission standard for residential, commercial and light-industrial environments (confirm current OJEU-cited edition before test).",
-      "IEC/EN 61000-4-2 ESD, -4-3 radiated RF, -4-4 EFT/burst, -4-5 surge, -4-6 conducted RF and relevant power-port phenomena as called up by the selected product/generic standard."
-    ],
-    "rohs": [
-      "EN IEC 63000:2018 – Technical documentation for the assessment of electrical and electronic products with respect to the restriction of hazardous substances."
-    ],
-    "engineering_reference_not_claimed": [
-      "IEC/EN 60529 only if an IP rating is claimed.",
-      "EN/IEC 60730-1 may be considered as engineering guidance for automatic electrical controls, but applicability/standard selection should be reviewed by a competent test laboratory."
-    ]
-  },
-  "emc_test_configuration": {
-    "must_be_frozen": [
-      "Final controller PCB revision and enclosure",
-      "Final sensor PCB revision and enclosure",
-      "Exact firmware release",
-      "Exact external 24 V PSU supplied/recommended",
-      "Maximum specified controller-to-sensor USB-C cable length",
-      "Valve cable length and exact two Sanela valves or worst-case equivalent",
-      "Normal faucet/plumbing configuration or representative electrical loads"
-    ],
-    "functional_performance_criteria": [
-      "No unintended valve opening under disturbance.",
-      "If a reset/fault occurs, valves must default closed and recover safely.",
-      "No persistent loss of AUTO sensing after disturbance; power-cycle recovery must work.",
-      "No corruption of configuration/calibration data.",
-      "Status indication may blink/reset if allowed, but safety function must remain acceptable."
-    ]
-  },
-  "production_controls": [
-    "Use only released Gerber/BOM/PnP/netlist revisions listed in manifest.",
-    "Record PCB/PCBA lot number and assembly supplier.",
-    "Incoming check of connector polarity, LED/diode orientation and valve terminal markings.",
-    "Program exact released firmware; record firmware version or hash per production batch.",
-    "100% end-of-line functional test: power-up, sensor attach, both valve outputs, sensor detection, sensor disconnect, power loss, watchdog/recovery, U7 configuration.",
-    "Maintain change control: any PCB, BOM, firmware, enclosure, cable or PSU change triggers conformity impact review.",
-    "Keep technical documentation and EU Declaration of Conformity for at least 10 years after placement on the market where required by applicable legislation."
-  ],
-  "labeling_and_instructions": {
-    "product_label_minimum": [
-      "Manufacturer legal name and postal/electronic contact as required",
-      "Product/type/model identifier and batch/serial traceability",
-      "Input: 24 V DC; polarity; rated current or maximum power",
-      "CE marking only after conformity is demonstrated and DoC signed",
-      "WEEE crossed-out wheeled bin where applicable",
-      "Sensor-port warning: SENSOR ONLY – NOT USB DATA"
-    ],
-    "manual_minimum": [
-      "Intended use and installation limitations",
-      "Use only specified SELV/PELV 24 V supply",
-      "Plumbing pressure/temperature limits from selected valves and fittings",
-      "Do not connect proprietary USB-C sensor port to ordinary USB devices",
-      "Disconnect power before installation/service",
-      "Behavior on sensor fault/power failure",
-      "Cleaning and water-ingress precautions",
-      "Safe hot-water mixer temperature responsibility",
-      "Disposal/WEEE information",
-      "Manufacturer contact and EU Declaration availability"
-    ]
-  },
-  "pre_ce_action_list": [
-    {
-      "id": "A1",
-      "action": "Zmrazit právní název a adresu výrobce a přesné označení modelu/typu výrobku.",
-      "status": "OPEN - blokuje finální EU prohlášení o shodě."
-    },
-    {
-      "id": "A2",
-      "action": "Zmrazit přesný build archivované v1.9 (nebo formálně vydaného nástupce), regresně jej otestovat na finálních PCB revizích 10. 12. 2026 a archivovat binární image, build parametry a verze knihoven/toolchainu.",
-      "status": "OPEN - vysoká priorita; přesný zdroj v1.9 již archivován."
-    },
-    {
-      "id": "A3",
-      "action": "Zmrazit krabičky, kabely, PSU, ventily a instalační specifikaci.",
-      "status": "OPEN."
-    },
-    {
-      "id": "A4",
-      "action": "Provést a zdokumentovat bezpečnostní/rizikové ověření výrobku včetně vodního rázu, teplot, zkratu a poruchových stavů.",
-      "status": "OPEN."
-    },
-    {
-      "id": "A5",
-      "action": "Provést posouzení/zkoušky EMC emisí a odolnosti na finální konfiguraci a archivovat protokol.",
-      "status": "OPEN - nutné pro důkaz shody s EMC."
-    },
-    {
-      "id": "A6",
-      "action": "Shromáždit RoHS důkazy podle EN IEC 63000:2018 pro materiály, součástky a externě vyráběné sestavy.",
-      "status": "OPEN."
-    },
-    {
-      "id": "A7",
-      "action": "Dokončit značení, návod, sledovatelnost a výrobní end-of-line testovací postup.",
-      "status": "OPEN."
-    },
-    {
-      "id": "A8",
-      "action": "Připravit a podepsat EU prohlášení o shodě; CE označení umístit až po prokázání splnění použitelných požadavků.",
-      "status": "OPEN."
-    }
-  ],
-  "draft_eu_declaration_of_conformity": {
-    "status": "DRAFT TEMPLATE – DO NOT SIGN/ISSUE YET",
-    "manufacturer": "TBD",
-    "address": "TBD",
-    "object_of_declaration": "Kitchen Water Saver, model/type TBD, Controller Rev.A + Sensor Rev.A",
-    "statement": "This declaration of conformity is issued under the sole responsibility of the manufacturer.",
-    "union_legislation": [
-      "2014/30/EU – Electromagnetic Compatibility",
-      "2011/65/EU – RoHS, as amended"
-    ],
-    "standards": "To be completed from final EMC/RoHS conformity assessment and test report.",
-    "place_date": "TBD",
-    "name_function_signature": "TBD"
-  },
-  "bom": {
-    "controller": [
-      {
-        "no": 1,
-        "quantity": 1,
-        "comment": "4.7uF",
-        "designator": "C1",
-        "footprint": "C0805",
-        "value": "4.7uF",
-        "manufacturer_part": "TCC0805X7R475K500FT",
-        "manufacturer": "CCTC(三环)",
-        "supplier_part": "C20416422",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 2,
-        "quantity": 3,
-        "comment": "100nF",
-        "designator": "C2,C6,C12",
-        "footprint": "C0603",
-        "value": "100nF",
-        "manufacturer_part": "CC0603KRX7R9BB104",
-        "manufacturer": "YAGEO(国巨)",
-        "supplier_part": "C14663",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 3,
-        "quantity": 1,
-        "comment": "100nF BST",
-        "designator": "C3",
-        "footprint": "C0603",
-        "value": "100nF",
-        "manufacturer_part": "CC0603KRX7R9BB104",
-        "manufacturer": "YAGEO(国巨)",
-        "supplier_part": "C14663",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 4,
-        "quantity": 1,
-        "comment": "4.7uF/50V IN",
-        "designator": "C4",
-        "footprint": "C0805",
-        "value": "4.7uF 50V",
-        "manufacturer_part": "TCC0805X7R475K500FT",
-        "manufacturer": "CCTC",
-        "supplier_part": "C20416422",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 5,
-        "quantity": 1,
-        "comment": "22uF OUT",
-        "designator": "C5",
-        "footprint": "C0805",
-        "value": "22uF",
-        "manufacturer_part": "CL21A226MAQNNNE",
-        "manufacturer": "SAMSUNG(三星)",
-        "supplier_part": "C45783",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 6,
-        "quantity": 1,
-        "comment": "1uF IN",
-        "designator": "C7",
-        "footprint": "C0603",
-        "value": "1uF",
-        "manufacturer_part": "CL10A105KB8NNNC",
-        "manufacturer": "SAMSUNG(三星)",
-        "supplier_part": "C15849",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 7,
-        "quantity": 1,
-        "comment": "1uF OUT",
-        "designator": "C8",
-        "footprint": "C0603",
-        "value": "1uF",
-        "manufacturer_part": "CL10A105KB8NNNC",
-        "manufacturer": "SAMSUNG(三星)",
-        "supplier_part": "C15849",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 8,
-        "quantity": 1,
-        "comment": "100nF VDD",
-        "designator": "C9",
-        "footprint": "C0603",
-        "value": "100nF",
-        "manufacturer_part": "CC0603KRX7R9BB104",
-        "manufacturer": "YAGEO(国巨)",
-        "supplier_part": "C14663",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 9,
-        "quantity": 1,
-        "comment": "100nF AVDD",
-        "designator": "C10",
-        "footprint": "C0603",
-        "value": "100nF",
-        "manufacturer_part": "CC0603KRX7R9BB104",
-        "manufacturer": "YAGEO(国巨)",
-        "supplier_part": "C14663",
-        "supplier": "LCSC"
-      },
-      {
-        "no": 10,
-        "quantity": 1,
-        "comment": "10uF",
-        "designator": "C11",
-        "footprint": "C0805",
-        "value": "10uF",
-        "manufacturer_part": "CL21A106KAYNNNE",
-        "manufacturer": "SAMSUNG(三星)",
+The requested file reference is not currently visible. Use files.search or files.list to rediscover the file, then retry with a returned ref_id or file_id.        "manufacturer": "SAMSUNG(三星)",
         "supplier_part": "C15850",
         "supplier": "LCSC"
       },
@@ -998,3 +248,459 @@
         "comment": "10k 5V",
         "designator": "R9,R10",
         "footprint": "R0603",
+        "value": "10kΩ",
+        "manufacturer_part": "0603WAF1002T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C25804",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 32,
+        "quantity": 2,
+        "comment": "5.1k 3V3",
+        "designator": "R11,R12",
+        "footprint": "R0603",
+        "value": "5.1kΩ",
+        "manufacturer_part": "0603WAF5101T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C23186",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 33,
+        "quantity": 2,
+        "comment": "100R",
+        "designator": "R13,R14",
+        "footprint": "R0603",
+        "value": "100Ω",
+        "manufacturer_part": "0603WAF1000T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C22775",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 34,
+        "quantity": 1,
+        "comment": "10k PORT",
+        "designator": "R15",
+        "footprint": "R0603",
+        "value": "10kΩ",
+        "manufacturer_part": "0603WAF1002T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C25804",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 35,
+        "quantity": 2,
+        "comment": "100k",
+        "designator": "R16,R17",
+        "footprint": "R0603",
+        "value": "100kΩ",
+        "manufacturer_part": "0603WAF1003T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C25803",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 36,
+        "quantity": 1,
+        "comment": "100k EN pullup",
+        "designator": "R18",
+        "footprint": "R0603",
+        "value": "100kΩ",
+        "manufacturer_part": "0603WAF1003T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C25803",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 37,
+        "quantity": 1,
+        "comment": "900kΩ",
+        "designator": "R19",
+        "footprint": "R0805",
+        "value": "900kΩ",
+        "manufacturer_part": "CL0805FN900KPS",
+        "manufacturer": "昶龙科技",
+        "supplier_part": "C52209984",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 38,
+        "quantity": 1,
+        "comment": "ATMEGA4808-AU",
+        "designator": "U1",
+        "footprint": "TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL",
+        "value": "",
+        "manufacturer_part": "ATMEGA4808-AU",
+        "manufacturer": "MICROCHIP(美国微芯)",
+        "supplier_part": "C1340159",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 39,
+        "quantity": 1,
+        "comment": "AP63205WU-7",
+        "designator": "U2",
+        "footprint": "TSOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL",
+        "value": "",
+        "manufacturer_part": "AP63205WU-7",
+        "manufacturer": "DIODES(美台)",
+        "supplier_part": "C2071056",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 40,
+        "quantity": 1,
+        "comment": "XC6206P332MR",
+        "designator": "U3",
+        "footprint": "SOT-23-3_L2.9-W1.3-P0.95-LS2.4-BR",
+        "value": "",
+        "manufacturer_part": "XC6206P332MR",
+        "manufacturer": "YONGYUTAI(永裕泰)",
+        "supplier_part": "C2909968",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 41,
+        "quantity": 1,
+        "comment": "TUSB320LAIRWBR",
+        "designator": "U4",
+        "footprint": "X2QFN-12_L1.6-W1.6-P0.40-TL",
+        "value": "",
+        "manufacturer_part": "TUSB320LAIRWBR",
+        "manufacturer": "TI(德州仪器)",
+        "supplier_part": "C132554",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 42,
+        "quantity": 1,
+        "comment": "AP21410FM-7",
+        "designator": "U5",
+        "footprint": "U-DFN2018-6_L2.0-W1.8-P0.5-BL-EP",
+        "value": "",
+        "manufacturer_part": "AP21410FM-7",
+        "manufacturer": "DIODES(美台)",
+        "supplier_part": "C2149806",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 43,
+        "quantity": 1,
+        "comment": "USBLC6-2SC6",
+        "designator": "U6",
+        "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL",
+        "value": "",
+        "manufacturer_part": "USBLC6-2SC6",
+        "manufacturer": "ST(意法半导体)",
+        "supplier_part": "C7519",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 44,
+        "quantity": 1,
+        "comment": "DB125-2.54-3P-GN-S",
+        "designator": "U7",
+        "footprint": "CONN-TH_DB125-2.54-3P-GN",
+        "value": "",
+        "manufacturer_part": "DB125-2.54-3P-GN-S",
+        "manufacturer": "DORABO(地博电气)",
+        "supplier_part": "C918121",
+        "supplier": "LCSC"
+      }
+    ],
+    "sensor": [
+      {
+        "no": 1,
+        "quantity": 2,
+        "comment": "1uF",
+        "designator": "C101,C102",
+        "footprint": "C0603",
+        "value": "1uF",
+        "manufacturer_part": "CL10A105KB8NNNC",
+        "manufacturer": "SAMSUNG(三星)",
+        "supplier_part": "C15849",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 2,
+        "quantity": 1,
+        "comment": "100nF",
+        "designator": "C103",
+        "footprint": "C0603",
+        "value": "100nF",
+        "manufacturer_part": "CC0603KRX7R9BB104",
+        "manufacturer": "YAGEO(国巨)",
+        "supplier_part": "C14663",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 3,
+        "quantity": 1,
+        "comment": "PM2.54-1*6",
+        "designator": "H1",
+        "footprint": "HDR-TH_6P-P2.54-V-F_4",
+        "value": "",
+        "manufacturer_part": "PM2.54-1*6",
+        "manufacturer": "ZHOURI(洲日)",
+        "supplier_part": "C5224026",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 4,
+        "quantity": 1,
+        "comment": "TYPE-C-31-M-12",
+        "designator": "J101",
+        "footprint": "USB-C_SMD-TYPE-C-31-M-12_1",
+        "value": "",
+        "manufacturer_part": "TYPE-C-31-M-12",
+        "manufacturer": "韩国韩荣",
+        "supplier_part": "C165948",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 5,
+        "quantity": 1,
+        "comment": "KT-0603G",
+        "designator": "LED1",
+        "footprint": "LED0603-RD",
+        "value": "",
+        "manufacturer_part": "KT-0603G",
+        "manufacturer": "KENTO",
+        "supplier_part": "C12624",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 6,
+        "quantity": 1,
+        "comment": "NCD0603O1",
+        "designator": "LED2",
+        "footprint": "LED0603-RD",
+        "value": "",
+        "manufacturer_part": "NCD0603O1",
+        "manufacturer": "国星光电",
+        "supplier_part": "C84269",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 7,
+        "quantity": 2,
+        "comment": "5.1kΩ",
+        "designator": "R101,R102",
+        "footprint": "R0603",
+        "value": "5.1kΩ",
+        "manufacturer_part": "0603WAF5101T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C23186",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 8,
+        "quantity": 2,
+        "comment": "10kΩ",
+        "designator": "R103,R104",
+        "footprint": "R0603",
+        "value": "10kΩ",
+        "manufacturer_part": "RC0603FR-0710KL",
+        "manufacturer": "YAGEO(国巨)",
+        "supplier_part": "C98220",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 9,
+        "quantity": 1,
+        "comment": "330Ω",
+        "designator": "R105",
+        "footprint": "R0603",
+        "value": "330Ω",
+        "manufacturer_part": "RNCF0603DTE330R",
+        "manufacturer": "SEI(Stackpole Electronics Inc.)",
+        "supplier_part": "C2480805",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 10,
+        "quantity": 1,
+        "comment": "1.5kΩ",
+        "designator": "R106",
+        "footprint": "R0603",
+        "value": "1.5kΩ",
+        "manufacturer_part": "0603WAF1501T5E",
+        "manufacturer": "UNI-ROYAL(厚声)",
+        "supplier_part": "C22843",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 11,
+        "quantity": 2,
+        "comment": "EVQ-P4HB3B",
+        "designator": "SW101,SW102",
+        "footprint": "KEY-SMD_EVQ-P4MB3K",
+        "value": "",
+        "manufacturer_part": "EVQ-P4HB3B",
+        "manufacturer": "PANASONIC(松下)",
+        "supplier_part": "C6617702",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 12,
+        "quantity": 1,
+        "comment": "USBLC6-2SC6",
+        "designator": "U101",
+        "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL",
+        "value": "",
+        "manufacturer_part": "USBLC6-2SC6",
+        "manufacturer": "ST(意法半导体)",
+        "supplier_part": "C7519",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 13,
+        "quantity": 1,
+        "comment": "XC6206P332MR",
+        "designator": "U102",
+        "footprint": "SOT-23-3_L2.9-W1.3-P0.95-LS2.4-BR",
+        "value": "",
+        "manufacturer_part": "XC6206P332MR",
+        "manufacturer": "YONGYUTAI(永裕泰)",
+        "supplier_part": "C2909968",
+        "supplier": "LCSC"
+      },
+      {
+        "no": 14,
+        "quantity": 1,
+        "comment": "PCA9536DGKR",
+        "designator": "U103",
+        "footprint": "VSSOP-8_L3.0-W3.0-P0.65-LS4.9-BL",
+        "value": "",
+        "manufacturer_part": "PCA9536DGKR",
+        "manufacturer": "TI(德州仪器)",
+        "supplier_part": "C2649389",
+        "supplier": "LCSC"
+      }
+    ]
+  },
+  "source_file_manifest": [
+    {
+      "path": "Kitchen_Water_Saver_RevA_v1_0.ino",
+      "size_bytes": 11056,
+      "sha256": "1e6e66230d8ff0e10852500480dbcae7bf758ab7f2729c04fdf466742b40be23",
+      "role": "verified_firmware_source"
+    },
+    {
+      "path": "final_files/controller/BOM_Controller RevA_9.12.2026_PCB2_OPRAVA_1_2026-12-10 (2).xlsx",
+      "size_bytes": 10017,
+      "sha256": "c01d18d0da1a1f9a233d556c315bd4b9bef11c749931ca24f568fcb5f1cacc38",
+      "role": "final_controller_manufacturing_source"
+    },
+    {
+      "path": "final_files/controller/Gerber_PCB2_OPRAVA_1_2026-12-10 (2).zip",
+      "size_bytes": 191247,
+      "sha256": "113fda25cfe8eca7e0a61aef56054a122f377444fbadaee2fea789e74b0a2047",
+      "role": "final_controller_manufacturing_source"
+    },
+    {
+      "path": "final_files/controller/Netlist_Controller_RevA_9.12.2026_2026-12-10 (2).tel",
+      "size_bytes": 3611,
+      "sha256": "ae1a63d9d9b806d110dd2c33c0f7ff3e8359a0e1b939632ce8e96d3b29956279",
+      "role": "final_controller_manufacturing_source"
+    },
+    {
+      "path": "final_files/controller/PickAndPlace_PCB2_OPRAVA_1_2026_12_10 (2).xlsx",
+      "size_bytes": 11657,
+      "sha256": "f7572b3458c325a0af035898f8a66c57841d6d3d2e293c86060d595fe688640e",
+      "role": "final_controller_manufacturing_source"
+    },
+    {
+      "path": "final_files/controller/SCH_Controller RevA_9.12.2026_2026-12-10 (2).pdf",
+      "size_bytes": 208402,
+      "sha256": "96a0e089a109367ec6f72f4f9460ef672a9f031d8e886a765e04ed752437efcf",
+      "role": "final_controller_manufacturing_source"
+    },
+    {
+      "path": "final_files/sensor/3D_PCB1_OPRAVA_1_2026-12-10.step",
+      "size_bytes": 16353635,
+      "sha256": "0fc0e28203c56ebcc6249114bef0ef4b443f41ab8cce45e6fd12b10553eaf659",
+      "role": "final_sensor_manufacturing_source"
+    },
+    {
+      "path": "final_files/sensor/BOM_Sensor RevA_9.12.2026_PCB1_OPRAVA_1_2026-12-10.xlsx",
+      "size_bytes": 7945,
+      "sha256": "cbeafee7d78a7b63b93a0840d3d501bc69675149b300b761e49878c43df3e32d",
+      "role": "final_sensor_manufacturing_source"
+    },
+    {
+      "path": "final_files/sensor/Gerber_PCB1_OPRAVA_1_2026-12-10.zip",
+      "size_bytes": 74169,
+      "sha256": "d9f5ada62e59d7f05c5c505c265d8da3dc10164530746ebc081708cd8234d764",
+      "role": "final_sensor_manufacturing_source"
+    },
+    {
+      "path": "final_files/sensor/Netlist_Sensor_RevA_9.12.2026_2026-12-10.tel",
+      "size_bytes": 1586,
+      "sha256": "0cc82c3fab669854d92e359c1cc38db9355260121d993064057cd5768a88fb43",
+      "role": "final_sensor_manufacturing_source"
+    },
+    {
+      "path": "final_files/sensor/PickAndPlace_PCB1_OPRAVA_1_2026_12_10.xlsx",
+      "size_bytes": 8428,
+      "sha256": "2bc6e7c2d9b56187de6252bb33339342288a7f353a440c2fef3db880ffa0ac2d",
+      "role": "final_sensor_manufacturing_source"
+    },
+    {
+      "path": "final_files/sensor/SCH_Sensor RevA_9.12.2026_2026-12-10.pdf",
+      "size_bytes": 125928,
+      "sha256": "f5caa3979345a177e0e96ececa559a194ea533a1b00c5d193bd61954f77ea5d7",
+      "role": "final_sensor_manufacturing_source"
+    },
+    {
+      "path": "reference_pre_final/3D_PCB2_OPRAVA_1_2026-12-10 (1).step",
+      "size_bytes": 32892584,
+      "sha256": "01f870229e6a5de46a98e2096076e56f540a2a15268e9586be6612f42ba44565",
+      "role": "reference_pre_final"
+    }
+  ],
+  "regulatory_sources": [
+    {
+      "title": "Directive 2014/30/EU EMC – consolidated/current source",
+      "url": "https://eur-lex.europa.eu/eli/dir/2014/30/oj"
+    },
+    {
+      "title": "Directive 2014/35/EU LVD",
+      "url": "https://eur-lex.europa.eu/eli/dir/2014/35/oj"
+    },
+    {
+      "title": "Directive 2011/65/EU RoHS",
+      "url": "https://eur-lex.europa.eu/eli/dir/2011/65/oj"
+    },
+    {
+      "title": "Delegated Directive (EU) 2015/863 – RoHS restricted substance list",
+      "url": "https://eur-lex.europa.eu/eli/dir/2015/863/oj"
+    },
+    {
+      "title": "Commission Implementing Decision (EU) 2020/659 – EN IEC 63000:2018",
+      "url": "https://eur-lex.europa.eu/eli/dec_impl/2020/659/oj"
+    },
+    {
+      "title": "Regulation (EU) 2023/988 GPSR",
+      "url": "https://eur-lex.europa.eu/eli/reg/2023/988/oj"
+    },
+    {
+      "title": "Directive 2012/19/EU WEEE",
+      "url": "https://eur-lex.europa.eu/eli/dir/2012/19/oj"
+    }
+  ],
+  "archive_and_configuration_control": {
+    "github_repository": "Milisak69/midi-sceptre-studio",
+    "github_folder": "Kitchen-Water-Saver/",
+    "current_firmware": "firmware/Kitchen_Water_Saver_RevA_v1_9_U7_DOBEH_500_1500_DOSAH_AUTO_25.ino",
+    "editable_cad_sources": [
+      "source-archives/ProPrj_Kitchen Faucet Controller RevA_2026-12-10.epro2 (reconstructable)",
+      "source-archives/Altium_Kitchen Faucet Controller RevA_2026-12-10.zip (reconstructable)"
+    ],
+    "binary_backup": "binary-backup/ contains reconstructable Base64 chunks for CE/manufacturing release package, final sensor STEP and pre-final controller STEP reference.",
+    "note": "Controller STEP is pre-final reference only; final manufacturing authority remains Gerber+BOM+PnP+netlist+schematic."
+  }
+}
